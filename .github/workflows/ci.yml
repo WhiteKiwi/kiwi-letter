@@ -9,19 +9,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # Bootstrap pnpm with the hosted runner Node before selecting Node 16 for tests.
+      # Bootstrap the modern installer on supported Node; keep the existing app test runtime.
+      - name: Install supported bootstrap Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         name: Install pnpm
         id: pnpm-install
         with:
-          version: 7
+          version: 7.33.7
           run_install: false
 
-      - name: Install Node.js
+      # Legacy compatibility only (Node 16 is EOL; no production runtime change).
+      - name: Restore exact application test runtime
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 16
+          node-version: 16.20.2
+
+      - name: Verify locked toolchain
+        run: |
+          test "$(node --version)" = v16.20.2
+          test "$(pnpm --version)" = 7.33.7
 
       - name: Get pnpm store directory
         id: pnpm-cache
@@ -33,12 +46,12 @@ jobs:
         name: Setup pnpm cache
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-node16-pnpm7.33.7-store-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+            ${{ runner.os }}-node16-pnpm7.33.7-store-
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       # Test
       - name: Test
